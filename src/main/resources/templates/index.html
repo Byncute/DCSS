@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>HO CHI MINH - WAREHOUSE MANAGEMENT</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-light">
+
+    <div class="container bg-white p-3 shadow-sm rounded mt-3 mb-3 d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center">
+            <img th:src="@{/images/logo.jpg}" alt="Logo" style="height: 60px; margin-right: 15px;">
+            <div>
+                <h4 class="m-0 text-primary fw-bold">HO CHI MINH - WAREHOUSE MANAGEMENT</h4>
+                <div class="mt-1">
+                    <a href="/contracts" class="btn btn-sm btn-success text-white text-decoration-none me-2">📑Contract Lookup</a>
+                    <a href="/devices" class="btn btn-sm btn-info text-white text-decoration-none me-2">⚙️Device Management</a>
+                    <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#importModal">
+                        📊 Import Excel
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <form th:action="@{/}" method="get" class="d-flex">
+            <select name="contract" class="form-select me-2" style="width: auto;">
+                <option value="">All Contracts</option>
+                <option th:each="c : ${allContracts}" th:value="${c}" th:text="${c}" th:selected="${contract == c}"></option>
+            </select>
+            <input type="text" name="keyword" th:value="${keyword}" class="form-control me-2" placeholder="Search...">
+            <button class="btn btn-primary" type="submit">Search</button>
+            <a href="/" class="btn btn-secondary ms-1">Reset</a>
+        </form>
+    </div>
+
+    <div class="container-fluid px-4 h-100">
+        <div class="row h-100">
+            
+            <div class="col-md-3" style="max-height: 80vh; overflow-y: auto;">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-primary text-white fw-bold">
+                        <span th:text="${newProduct.id != null ? 'Product Update' : 'Add New / Inventory'}"></span>
+                    </div>
+                    <div class="card-body">
+                        <form th:action="@{/saveProduct}" th:object="${newProduct}" method="POST">
+                            <input type="hidden" th:field="*{id}">
+                            <input type="hidden" id="realActionInput" th:field="*{action}">
+                            <input type="hidden" name="filterKeyword" th:value="${keyword}">
+                            <input type="hidden" name="filterContract" th:value="${contract}">
+                            <input type="hidden" name="filterSort" th:value="${sort}">
+
+                            <div class="mb-2"><label class="fw-bold small">Part Number</label><input type="text" th:field="*{partNumber}" class="form-control"></div>
+                            <div class="mb-2"><label class="fw-bold small">Serial Number</label><input type="text" th:field="*{serialNumber}" class="form-control"></div>
+                            <div class="mb-2"><label class="fw-bold small">Description</label><textarea th:field="*{description}" class="form-control" rows="2"></textarea></div>
+
+                            <div class="mb-2 p-2 border rounded bg-light">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <label class="fw-bold small mb-0">Status:</label>
+                                    <div class="form-check form-switch d-flex align-items-center">
+                                        <input class="form-check-input" type="checkbox" id="statusSwitch" style="width: 40px; height: 20px; cursor: pointer;">
+                                        <label class="form-check-label ms-2 fw-bold small" id="statusLabel" style="color: #198754;">Stock-in</label>
+                                    </div>
+                                </div>
+                                <div id="noteContainer" style="display: none;">
+                                    <label class="fw-bold small text-danger">Note:</label>
+                                    <textarea th:field="*{note}" class="form-control form-control-sm" rows="2"></textarea>
+                                </div>
+                            </div>
+                            <div class="mb-2"><label class="fw-bold small">Part Owner</label><input type="text" th:field="*{po}" class="form-control"></div>
+                            <div class="row">
+                                <div class="col-6 mb-2"><label class="fw-bold small">Shelf</label><input type="text" th:field="*{shelfLocation}" class="form-control"></div>
+                                <div class="col-6 mb-2"><label class="fw-bold small">Warehouse</label><input type="text" th:field="*{warehouse}" class="form-control"></div>
+                            </div>
+                            <div class="mb-2"><label class="fw-bold small">Contract</label><input type="text" th:field="*{contract}" class="form-control"></div>
+                            <div class="mb-2"><label class="fw-bold text-danger small">EU</label><input type="text" th:field="*{eu}" class="form-control"></div>
+                            <input type="hidden" th:field="*{partSN}">
+
+                            <button type="submit" class="btn btn-success w-100 fw-bold py-2 mt-2" th:text="${newProduct.id != null ? 'CẬP NHẬT' : 'LƯU VÀO KHO'}"></button>
+                            <a th:if="${newProduct.id != null}" th:href="@{/(keyword=${keyword}, contract=${contract}, sort=${sort})}" class="btn btn-link w-100 mt-1 text-decoration-none text-muted small text-center d-block">Cancel edit</a>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-9">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table id="resizeTable" class="table table-striped table-hover mb-0 border">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 130px;">Part Number</th>
+                                        <th style="width: 130px;">Serial Number</th>
+                                        <th style="width: 200px;">Description</th> 
+                                        <th style="width: 100px;">
+                                            <a th:href="@{/(sort=${sort == 'asc' ? 'desc' : 'asc'})}" title="Bấm để sắp xếp">
+                                                Status <span th:text="${sort == 'asc' ? '⬇' : (sort == 'desc' ? '⬆' : '')}"></span>
+                                            </a>
+                                        </th>
+                                        <th style="width: 110px;">Part Owner</th>
+                                        <th style="width: 90px;">Shelf</th>
+                                        <th style="width: 90px;">Warehouse</th>
+                                        <th style="width: 130px;">Contract</th>
+                                        <th style="width: 150px;">EU</th>
+                                        <th style="width: 120px;">Function</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="prod : ${listProducts}">
+                                        <td th:text="${prod.partNumber}" th:title="${prod.partNumber}"></td>
+                                        <td th:text="${prod.serialNumber}" th:title="${prod.serialNumber}"></td>
+                                        <td th:text="${prod.description}" th:title="${prod.description}"></td>
+                                        
+                                        <td class="text-center fw-bold status-cell"
+                                            th:style="${prod.action == 'Stock-in' ? 'color: #198754;' : (prod.action == 'Stock-out' ? 'color: #dc3545;' : '')}"
+                                            th:text="${prod.action}"
+                                            th:title="${prod.note != null && prod.note != '' ? 'Ghi chú: ' + prod.note : ''}"
+                                            th:classappend="${prod.note != null && prod.note != '' ? 'note-tooltip' : ''}">
+                                        </td>
+                                        
+                                        <td th:text="${prod.po}"></td>
+                                        <td th:text="${prod.shelfLocation}" class="text-center"></td>
+                                        <td th:text="${prod.warehouse}" class="text-center"></td>
+                                        <td th:text="${prod.contract}" class="text-center"></td>
+                                        <td th:text="${prod.eu}"></td>
+                                        
+                                        <td class="text-center">
+                                            <a th:href="@{/(editId=${prod.id}, keyword=${keyword}, contract=${contract}, sort=${sort})}" class="btn btn-sm btn-outline-primary py-0 px-2 me-1">Edit</a>
+                                            <a th:href="@{/delete/{id}(id=${prod.id}, keyword=${keyword}, contract=${contract}, sort=${sort})}" class="btn btn-sm btn-outline-danger py-0 px-2" 
+                                               onclick="return confirm('Do you want to delete?')">Delete</a>
+                                        </td>
+                                    </tr>
+                                    
+                                    <tr class="table-secondary">
+                                        <td colspan="3" class="text-end" style="font-weight: bold !important; font-size: 1.1em;">
+                                            TOTAL:
+                                        </td>
+                                        <td colspan="7" style="font-weight: bold !important; font-size: 1.1em;">
+                                            <span class="text-success me-3">Stock-in: <span th:text="${totalIn}">0</span></span>
+                                            <span class="text-danger">Stock-out: <span th:text="${totalOut}">0</span></span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="importModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">Import from Excel</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form th:action="@{/import}" method="post" enctype="multipart/form-data">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Chose file (.xlsx)</label>
+                            <input class="form-control" type="file" name="file" accept=".xlsx" required>
+                            <div class="form-text mt-2 text-muted small">
+                                * Column order: PN | SN | Desc | Status | P-O | Shelf | Kho | Contract | EU | Note
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-success">Upload</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // 1. LOGIC SWITCH & NOTE
+            const switchEl = document.getElementById('statusSwitch');
+            const labelEl = document.getElementById('statusLabel');
+            const hiddenInput = document.getElementById('realActionInput');
+            const noteContainer = document.getElementById('noteContainer');
+
+            function updateSwitch() {
+                if (switchEl.checked) {
+                    labelEl.textContent = "Stock-out";
+                    labelEl.style.color = "#dc3545"; 
+                    hiddenInput.value = "Stock-out";
+                    noteContainer.style.display = "block";
+                } else {
+                    labelEl.textContent = "Stock-in";
+                    labelEl.style.color = "#198754"; 
+                    hiddenInput.value = "Stock-in";
+                    noteContainer.style.display = "none";
+                }
+            }
+
+            if (hiddenInput.value === "Stock-out") {
+                switchEl.checked = true;
+            } else {
+                switchEl.checked = false;
+                if (!hiddenInput.value) hiddenInput.value = "Stock-in"; 
+            }
+            updateSwitch();
+            switchEl.addEventListener('change', updateSwitch);
+
+            // 2. LOGIC KÉO DÃN CỘT (RESIZABLE COLUMNS)
+            const table = document.getElementById('resizeTable');
+            const cols = table.querySelectorAll('th');
+
+            cols.forEach((col) => {
+                const resizer = document.createElement('div');
+                resizer.classList.add('resizer');
+                resizer.style.height = `${table.offsetHeight}px`; 
+                col.appendChild(resizer);
+                createResizableColumn(col, resizer, table); 
+            });
+        });
+
+        function createResizableColumn(col, resizer, table) {
+            let x = 0; let w = 0; let tableW = 0; 
+            const mouseDownHandler = function (e) {
+                x = e.clientX;
+                w = parseInt(window.getComputedStyle(col).width, 10);
+                tableW = parseInt(window.getComputedStyle(table).width, 10);
+                document.addEventListener('mousemove', mouseMoveHandler);
+                document.addEventListener('mouseup', mouseUpHandler);
+                resizer.classList.add('resizing');
+            };
+            const mouseMoveHandler = function (e) {
+                const dx = e.clientX - x; 
+                let newWidth = w + dx;
+                if (newWidth > 80) { 
+                    col.style.width = `${newWidth}px`;
+                    table.style.width = `${tableW + dx}px`; 
+                }
+            };
+            const mouseUpHandler = function () {
+                document.removeEventListener('mousemove', mouseMoveHandler);
+                document.removeEventListener('mouseup', mouseUpHandler);
+                resizer.classList.remove('resizing');
+                const resizers = table.querySelectorAll('.resizer');
+                resizers.forEach(r => r.style.height = `${table.offsetHeight}px`);
+            };
+            resizer.addEventListener('mousedown', mouseDownHandler);
+        }
+    </script>
+</body>
+</html>
